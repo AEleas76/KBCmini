@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kaun Banega Crorepati</title>
+<link href="https://fonts.googleapis.com/css2?family=Yatra+One&family=Mukta:wght@400;600&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:radial-gradient(circle at 50% 0,#2a1a73,#0c0830 70%);color:#f4f1ff;font:17px/1.5 Mukta,sans-serif;padding:16px}
+h1{font:2rem Yatra One,serif;color:#ffc83d;text-align:center;margin:8px 0 20px}
+main{max-width:920px;margin:auto;display:grid;gap:24px;grid-template-columns:1fr 210px}
+@media(max-width:700px){main{grid-template-columns:1fr}}
+button,input{font:inherit;color:inherit;background:#171050;border:2px solid #6f5fd6;border-radius:30px;padding:10px 20px}
+button{cursor:pointer}button:hover:enabled{border-color:#ffc83d}button:disabled{opacity:.35;cursor:default}
+:focus-visible{outline:3px solid #fff}
+#start,#end{text-align:center;grid-column:1/-1}
+#timer{width:80px;height:80px;margin:auto;border-radius:50%;display:grid;place-items:center;border:5px solid #ffc83d;font-size:1.8rem}
+#q{font-size:1.3rem;text-align:center;border:2px solid #ffc83d;border-radius:40px;padding:18px;background:#171050}
+#opts{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:480px){#opts{grid-template-columns:1fr}}
+#opts button{text-align:left}#opts .right{background:#12824a;opacity:1}#opts .wrong{background:#b3263e;opacity:1}
+.lifelines{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:18px 0}
+#ladder{list-style-position:inside;margin:0;padding:0;font-size:.85rem;display:flex;flex-direction:column-reverse}
+#ladder li{padding:0 10px}#ladder .safe{color:#ffc83d}#ladder .now{background:#ffc83d;color:#0c0830;border-radius:20px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<h1>Kaun Banega Crorepati</h1>
+<main>
+  <section id="start">
+    <p>Answer 25 questions correctly and win ₹10 crore.</p>
+    <input id="name" placeholder="Contestant name" aria-label="Contestant name">
+    <p><label><input type="checkbox" id="ai" checked> Use AI-generated questions</label></p>
+    <button id="play">Start game</button>
+    <p id="status" role="status"></p>
+  </section>
+
+  <section id="game" hidden>
+    <div id="timer"></div>
+    <p id="info" style="text-align:center"></p>
+    <p id="q"></p>
+    <div id="opts"></div>
+    <div class="lifelines">
+      <button data-life="fifty">50:50</button>
+      <button data-life="time">Extra time</button>
+      <button data-life="skip">Skip question</button>
+    </div>
+    <p id="msg" role="status" style="text-align:center"></p>
+    <p style="text-align:center"><button id="next" hidden>Next question</button></p>
+  </section>
+  <ol id="ladder" hidden></ol>
+
+  <section id="end" hidden>
+    <h2 id="result"></h2>
+    <button onclick="location.reload()">Play again</button>
+  </section>
+</main>
+<script>
+const bank = [
+["GK",1,"What is the capital of India?",["Mumbai","New Delhi","Kolkata","Chennai"],2],
+["GK",2,"Which is the largest continent?",["Africa","Europe","Asia","Australia"],3],
+["GK",3,"Who was the first President of India?",["Jawaharlal Nehru","Dr. Rajendra Prasad","Sardar Patel","Dr. APJ Abdul Kalam"],2],
+["GK",4,"Which is the longest river in the world?",["Amazon","Ganga","Nile","Yangtze"],3],
+["GK",5,"Which ancient civilization built Machu Picchu?",["Maya","Aztec","Inca","Roman"],3],
+["Sports",1,"How many players are there in a cricket team?",["9","10","11","12"],3],
+["Sports",2,"Which country won the FIFA World Cup in 2022?",["France","Brazil","Argentina","Germany"],3],
+["Sports",3,"Who is known as the Flying Sikh?",["Milkha Singh","Neeraj Chopra","P.T. Usha","Dhyan Chand"],1],
+["Sports",4,"How many Grand Slam tournaments are there in tennis?",["2","3","4","5"],3],
+["Sports",5,"Who was the first Indian to win an individual Olympic gold medal?",["Abhinav Bindra","Neeraj Chopra","Sushil Kumar","Rajyavardhan Singh Rathore"],1],
+["Mathematics",1,"What is 15 × 4?",["45","50","60","65"],3],
+["Mathematics",2,"What is the square root of 144?",["10","11","12","14"],3],
+["Mathematics",3,"What is the value of 2^5?",["16","24","32","64"],3],
+["Mathematics",4,"What is the derivative of x²?",["x","2x","2","x²"],2],
+["Mathematics",5,"What is the determinant of [[2,3],[4,5]]?",["-2","2","10","22"],1],
+["Politics",1,"Who is the head of the Indian state?",["Prime Minister","President","Chief Minister","Governor"],2],
+["Politics",2,"How many houses does the Indian Parliament have?",["One","Two","Three","Four"],2],
+["Politics",3,"Who appoints the Prime Minister of India?",["Chief Justice","President","Lok Sabha Speaker","Vice President"],2],
+["Politics",4,"What is the minimum age to become a member of the Lok Sabha?",["18","21","25","30"],3],
+["Politics",5,"Which article of the Constitution deals with the amendment procedure?",["Article 32","Article 110","Article 368","Article 356"],3],
+["Science",1,"Which gas do plants absorb?",["Oxygen","Nitrogen","Carbon dioxide","Hydrogen"],3],
+["Science",2,"What is the chemical symbol of Gold?",["Ag","Au","Fe","Go"],2],
+["Science",3,"Which organelle is known as the powerhouse of the cell?",["Nucleus","Ribosome","Mitochondria","Golgi body"],3],
+["Science",4,"What is the approximate speed of light in vacuum?",["3000 km/s","30000 km/s","300000 km/s","3000000 km/s"],3],
+["Science",5,"Which particle carries the electromagnetic force?",["Electron","Proton","Photon","Neutron"],3]
+];
+const prizes=[10000,20000,30000,50000,100000,200000,300000,400000,500000,1000000,2000000,3000000,4000000,5000000,10000000,15000000,20000000,30000000,40000000,50000000,60000000,70000000,80000000,90000000,100000000];
+const safe={5:100000,10:1000000,15:10000000,20:50000000,25:100000000};
+const $=id=>document.getElementById(id);
+const money=n=>"₹"+n.toLocaleString("en-IN");
+let qs,i=0,won=0,left,tick,used=false;
+
+$("play").onclick=async()=>{
+  $("play").disabled=true;
+  let list=bank;
+  if($("ai").checked){
+    $("status").textContent="Writing your questions…";
+    try{
+      const r=await fetch("/api/questions");
+      if(!r.ok) throw 0;
+      list=await r.json();
+    }catch{ alert("AI questions aren’t available, so the built-in ones will be used."); }
+  }
+  // random order within each difficulty level
+  qs=[1,2,3,4,5].flatMap(l=>list.filter(q=>q[1]===l).sort(()=>Math.random()-.5));
+  prizes.forEach((p,n)=>{
+    const li=document.createElement("li");
+    li.textContent=money(p); if(safe[n+1]) li.className="safe";
+    $("ladder").append(li);
+  });
+  $("start").hidden=true; $("game").hidden=$("ladder").hidden=false;
+  show();
+};
+
+function show(){
+  const [cat,level,text,options]=qs[i];
+  used=false; left=60;
+  $("info").textContent=`Question ${i+1}/25, ${cat}, level ${level}/5, for ${money(prizes[i])}`;
+  $("q").textContent=text;
+  $("msg").textContent=""; $("next").hidden=true;
+  $("opts").replaceChildren(...options.map((o,n)=>{
+    const b=document.createElement("button");
+    b.textContent=`${n+1}. ${o}`; b.onclick=()=>check(n+1);
+    return b;
+  }));
+  document.querySelectorAll("[data-life]").forEach(b=>b.disabled=!!b.dataset.used);
+  [...$("ladder").children].forEach((li,n)=>li.classList.toggle("now",n===i));
+  $("timer").textContent=left;
+  clearInterval(tick);
+  const startAt=Date.now(); let extra=0;
+  show.addTime=()=>extra=60;
+  tick=setInterval(()=>{
+    left=60+extra-Math.floor((Date.now()-startAt)/1000);
+    $("timer").textContent=Math.max(left,0);
+    if(left<=0) check(0);
+  },200);
+}
+
+function check(pick){
+  clearInterval(tick);
+  const correct=qs[i][4], btns=$("opts").children;
+  [...btns].forEach(b=>b.disabled=true);
+  document.querySelectorAll("[data-life]").forEach(b=>b.disabled=true);
+  btns[correct-1].classList.add("right");
+  if(pick===correct){
+    won=prizes[i];
+    $("msg").textContent=`Correct! You won ${money(won)}.`+(safe[i+1]?" Safe checkpoint reached.":"");
+  }else{
+    if(pick) btns[pick-1].classList.add("wrong");
+    $("msg").textContent=pick?"Wrong answer.":"Time’s up.";
+  }
+  $("next").hidden=false;
+  $("next").textContent=pick===correct&&i<24?"Next question":"See result";
+  $("next").onclick=()=>{
+    if(pick===correct) advance();
+    else end(Math.max(0,...Object.entries(safe).filter(([n])=>n<=i).map(([,a])=>a)));
+  };
+}
+
+function advance(){
+  if(i===24) return end(won);
+  i++; show();
+}
+
+function end(amount){
+  clearInterval(tick);
+  $("game").hidden=$("ladder").hidden=true; $("end").hidden=false;
+  $("result").textContent=`${$("name").value||"Contestant"}, your final prize is ${money(amount)}.`;
+}
+
+document.querySelectorAll("[data-life]").forEach(btn=>btn.onclick=()=>{
+  if(used) return;               // one lifeline per question, as before
+  used=true; btn.dataset.used=1; btn.disabled=true;
+  const type=btn.dataset.life;
+  if(type==="time") show.addTime();
+  if(type==="skip") advance();
+  if(type==="fifty"){
+    [0,1,2,3].filter(n=>n!==qs[i][4]-1).sort(()=>Math.random()-.5).slice(0,2)
+      .forEach(n=>$("opts").children[n].disabled=true);
+  }
+});
+</script>
+</body>
+</html>
